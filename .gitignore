@@ -3,6 +3,11 @@
 *.war
 *.ear
 
+# .env Files #
+.env
+*.env
+**/.env
+
 ### Maven ###
 target/
 pom.xml.tag
