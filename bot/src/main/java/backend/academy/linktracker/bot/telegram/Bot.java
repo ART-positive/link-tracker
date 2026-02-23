@@ -22,9 +22,7 @@ public class Bot {
             return UpdatesListener.CONFIRMED_UPDATES_ALL;
         });
 
-        log.atInfo()
-            .setMessage("bot updates listener initialized")
-            .log();
+        log.atInfo().setMessage("bot updates listener initialized").log();
     }
 
     private void handleUpdate(Update update) {
