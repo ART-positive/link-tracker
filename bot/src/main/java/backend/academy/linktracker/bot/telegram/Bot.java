@@ -26,6 +26,10 @@ public class Bot {
     }
 
     private void handleUpdate(Update update) {
-        dispatcher.dispatch(update).ifPresent(telegramBot::execute);
+        try {
+            dispatcher.dispatch(update).ifPresent(telegramBot::execute);
+        } catch (Exception e) {
+            log.atError().addKeyValue("Failed to handle update", e).log();
+        }
     }
 }

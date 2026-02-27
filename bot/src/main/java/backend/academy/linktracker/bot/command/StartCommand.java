@@ -17,9 +17,14 @@ public class StartCommand implements CommandHandler {
     }
 
     @Override
+    public String description() {
+        return "Начать работу с ботом";
+    }
+
+    @Override
     public SendMessage handle(Update update) {
-        Long userId = update.message().from().id();
-        Long chatId = update.message().chat().id();
+        long userId = update.message().from().id();
+        long chatId = update.message().chat().id();
 
         log.atInfo()
                 .setMessage("Command processed")
@@ -28,6 +33,6 @@ public class StartCommand implements CommandHandler {
                 .addKeyValue("userId", userId)
                 .addKeyValue("chatId", chatId)
                 .log();
-        return new SendMessage(chatId.longValue(), WELCOME_MESSAGE);
+        return new SendMessage(chatId, WELCOME_MESSAGE);
     }
 }

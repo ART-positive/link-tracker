@@ -17,13 +17,18 @@ public class UnknownCommand implements FallbackCommand {
     }
 
     @Override
+    public String description() {
+        return null;
+    }
+
+    @Override
     public SendMessage handle(Update update) {
         if (update == null || update.message() == null || update.message().chat() == null) {
             return null;
         }
 
-        Long userId = update.message().from().id();
-        Long chatId = update.message().chat().id();
+        long userId = update.message().from().id();
+        long chatId = update.message().chat().id();
         String command = update.message().text();
 
         log.atWarn()
@@ -34,6 +39,6 @@ public class UnknownCommand implements FallbackCommand {
                 .addKeyValue("chatId", chatId)
                 .log();
 
-        return new SendMessage(chatId.longValue(), MESSAGE);
+        return new SendMessage(chatId, MESSAGE);
     }
 }

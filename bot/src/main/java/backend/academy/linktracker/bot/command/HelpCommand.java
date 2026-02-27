@@ -2,21 +2,17 @@ package backend.academy.linktracker.bot.command;
 
 import com.pengrad.telegrambot.model.Update;
 import com.pengrad.telegrambot.request.SendMessage;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class HelpCommand implements CommandHandler {
-    private static final String HELP_MESSAGE =
-            """
-        Доступные команды:
-
-        /start - Начать работу с ботом
-        /help - Показать этот список команд
-
-        Бот находится в разработке. Следите за обновлениями!
-        """; // Сделать нормально, чтобы команды и описания брались из их классов, а не тут блин
+    private final ApplicationContext context;
 
     @Override
     public String command() {
@@ -24,9 +20,27 @@ public class HelpCommand implements CommandHandler {
     }
 
     @Override
+    public String description() {
+        return "Показать этот список команд";
+    }
+
+    @Override
     public SendMessage handle(Update update) {
-        Long userId = update.message().from().id();
-        Long chatId = update.message().chat().id();
+        long userId = update.message().from().id();
+        long chatId = update.message().chat().id();
+
+        Map<String, CommandHandler> allCommands = context.getBeansOfType(CommandHandler.class);
+
+        StringBuilder sb = new StringBuilder("Доступные команды:\n\n");
+        allCommands.values().stream()
+                .filter(h -> !(h instanceof FallbackCommand))
+                .filter(h -> h.command() != null && !h.command().isBlank())
+                .forEach(h -> sb.append("/")
+                        .append(h.command())
+                        .append(" - ")
+                        .append(h.description())
+                        .append("\n"));
+        sb.append("\nБот находится в разработке. Следите за обновлениями!");
 
         log.atInfo()
                 .setMessage("Help requested")
@@ -34,8 +48,9 @@ public class HelpCommand implements CommandHandler {
                 .addKeyValue("command", command())
                 .addKeyValue("userId", userId)
                 .addKeyValue("chatId", chatId)
+                .addKeyValue("222", sb)
                 .log();
 
-        return new SendMessage(chatId.longValue(), HELP_MESSAGE);
+        return new SendMessage(chatId, sb.toString());
     }
 }
