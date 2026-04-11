@@ -61,21 +61,20 @@ public class SchedulerService {
                 .addKeyValue("lastUpdated", lastUpdated)
                 .log();
 
-        Optional<Instant> newUpdateOpt = fetchLastUpdated(url);
+        fetchLastUpdated(url).ifPresent(newUpdate -> {
+            if (newUpdate.isAfter(lastUpdated)) {
+                log.atInfo()
+                        .setMessage("Update detected")
+                        .addKeyValue("chatId", chatId)
+                        .addKeyValue("url", url)
+                        .addKeyValue("oldUpdate", lastUpdated)
+                        .addKeyValue("newUpdate", newUpdate)
+                        .log();
 
-        if (newUpdateOpt.isPresent() && newUpdateOpt.get().isAfter(lastUpdated)) {
-            log.atInfo()
-                    .setMessage("Update detected")
-                    .addKeyValue("chatId", chatId)
-                    .addKeyValue("url", url)
-                    .addKeyValue("oldUpdate", lastUpdated)
-                    .addKeyValue("newUpdate", newUpdateOpt.get())
-                    .log();
-
-            linkRepository.updateLastUpdate(chatId, url, newUpdateOpt.get().toEpochMilli());
-
-            notifyBot(chatId, url, newUpdateOpt.get());
-        }
+                linkRepository.updateLastUpdate(chatId, url, newUpdate.toEpochMilli());
+                notifyBot(chatId, url, newUpdate);
+            }
+        });
     }
 
     private Optional<Instant> fetchLastUpdated(String url) {
