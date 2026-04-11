@@ -1,8 +1,11 @@
 package backend.academy.linktracker.bot.telegram;
 
+import backend.academy.linktracker.bot.state.StateMachine;
+import backend.academy.linktracker.bot.state.UserState;
 import com.pengrad.telegrambot.TelegramBot;
 import com.pengrad.telegrambot.UpdatesListener;
 import com.pengrad.telegrambot.model.Update;
+import com.pengrad.telegrambot.request.SendMessage;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,6 +17,8 @@ import org.springframework.stereotype.Component;
 public class Bot {
     private final TelegramBot telegramBot;
     private final CommandDispatcher dispatcher;
+    private final MessageHandler messageHandler;
+    private final StateMachine stateMachine;
 
     @PostConstruct
     public void init() {
@@ -27,9 +32,30 @@ public class Bot {
 
     private void handleUpdate(Update update) {
         try {
-            dispatcher.dispatch(update).ifPresent(telegramBot::execute);
+            if (update.message() == null || update.message().text() == null) {
+                return;
+            }
+
+            Long chatId = update.message().chat().id();
+            String text = update.message().text().trim();
+
+            UserState state = stateMachine.getState(chatId);
+            boolean isInDialog = state.getCurrentState() != UserState.State.IDLE;
+
+            SendMessage response;
+            if (isInDialog) {
+                response = messageHandler.handleTextMessage(chatId, text);
+            } else if (text.startsWith("/")) {
+                response = dispatcher.dispatch(update).orElse(null);
+            } else {
+                return;
+            }
+
+            if (response != null) {
+                telegramBot.execute(response);
+            }
         } catch (Exception e) {
-            log.atError().addKeyValue("Failed to handle update", e).log();
+            log.atError().setMessage("Failed to handle update").setCause(e).log();
         }
     }
 }

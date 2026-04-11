@@ -19,6 +19,6 @@ public class StackoverflowProperties {
     @NotEmpty
     private String key;
 
-    @NotEmpty
+    // @NotEmpty не нужен, там и так до 10 000 в день по key
     private String accessToken;
 }

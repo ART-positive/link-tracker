@@ -31,6 +31,11 @@ public class CommandDispatcher {
             if (name == null || name.isBlank()) continue;
 
             handlers.put(name.toLowerCase(), h);
+            log.atDebug()
+                    .setMessage("Registered command handler")
+                    .addKeyValue("command", name.toLowerCase())
+                    .addKeyValue("handler", h.getClass().getSimpleName())
+                    .log();
         }
         log.atInfo()
                 .setMessage("command dispatcher initialized")
@@ -48,7 +53,7 @@ public class CommandDispatcher {
             return Optional.empty();
         }
 
-        String commandName = text.substring(1).split("@")[0].toLowerCase();
+        String commandName = text.substring(1).split("\\s+")[0].split("@")[0].toLowerCase();
 
         CommandHandler handler = handlers.get(commandName);
         if (handler != null) {

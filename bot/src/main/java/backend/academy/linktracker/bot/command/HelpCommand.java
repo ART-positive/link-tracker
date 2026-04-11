@@ -37,7 +37,7 @@ public class HelpCommand implements CommandHandler {
                 .filter(h -> h.command() != null && !h.command().isBlank())
                 .forEach(h -> sb.append("/")
                         .append(h.command())
-                        .append(" - ")
+                        .append(" : ")
                         .append(h.description())
                         .append("\n"));
         sb.append("\nБот находится в разработке. Следите за обновлениями!");

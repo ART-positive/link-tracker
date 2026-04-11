@@ -31,4 +31,13 @@ public class TelegramProperties {
     private Duration updateListenerSleep = Duration.ofSeconds(1);
 
     private boolean debug;
+
+    @DurationUnit(ChronoUnit.MILLIS)
+    private Duration connectTimeout = Duration.ofSeconds(10);
+
+    @DurationUnit(ChronoUnit.MILLIS)
+    private Duration readTimeout = Duration.ofSeconds(10);
+
+    @DurationUnit(ChronoUnit.MILLIS)
+    private Duration writeTimeout = Duration.ofSeconds(10);
 }
