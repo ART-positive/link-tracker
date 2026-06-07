@@ -46,9 +46,9 @@ public class ListCommand implements CommandHandler {
                 .toList();
 
         if (filteredLinks.isEmpty()) {
-            return new SendMessage(chatId, tagFilter == null
-                    ? "У вас нет активных подписок!"
-                    : "Подписок с указанным тегом не найдено.");
+            return new SendMessage(
+                    chatId,
+                    tagFilter == null ? "У вас нет активных подписок!" : "Подписок с указанным тегом не найдено.");
         }
 
         StringBuilder sb = new StringBuilder("Ваши подписки:\n\n");
@@ -59,7 +59,7 @@ public class ListCommand implements CommandHandler {
             if (link.tags() == null || link.tags().length == 0) {
                 sb.append("—");
             } else {
-                sb.append(String.join(", ", link.tags()))   ;
+                sb.append(String.join(", ", link.tags()));
             }
             if (i + 1 < filteredLinks.size()) {
                 sb.append("\n\n");

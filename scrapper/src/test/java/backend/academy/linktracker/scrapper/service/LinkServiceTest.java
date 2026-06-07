@@ -12,7 +12,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-@SpringBootTest(properties = "app.message-transport=HTTP")
+@SpringBootTest(
+        properties = {"app.message-transport=HTTP", "app.github.token=test-token", "app.stackoverflow.key=test-key"})
 @Import(TestcontainersConfiguration.class)
 @Testcontainers(disabledWithoutDocker = true)
 class LinkServiceTest {
