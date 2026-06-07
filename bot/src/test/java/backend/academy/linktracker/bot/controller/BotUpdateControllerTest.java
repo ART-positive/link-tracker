@@ -4,7 +4,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.pengrad.telegrambot.TelegramBot;
+import backend.academy.linktracker.bot.service.UpdateNotificationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,8 +26,13 @@ class BotUpdateControllerTest {
     @TestConfiguration
     static class TestConfig {
         @Bean
-        public TelegramBot telegramBot() {
-            return mock(TelegramBot.class);
+        public BotUpdateController botUpdateController(UpdateNotificationService notificationService) {
+            return new BotUpdateController(notificationService);
+        }
+
+        @Bean
+        public UpdateNotificationService notificationService() {
+            return mock(UpdateNotificationService.class);
         }
     }
 

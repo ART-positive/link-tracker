@@ -1,5 +1,6 @@
 package backend.academy.linktracker.scrapper.client;
 
+import backend.academy.linktracker.scrapper.dto.UpdateInfo;
 import backend.academy.linktracker.scrapper.properties.StackoverflowProperties;
 import java.time.Instant;
 import java.util.Optional;
@@ -17,6 +18,7 @@ public class StackOverflowClient {
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
     private final StackoverflowProperties properties;
+    private final ReliableHttpExecutor httpExecutor;
 
     public Optional<Instant> fetchLastUpdated(String url) {
         try {
@@ -32,11 +34,13 @@ public class StackOverflowClient {
                     .addKeyValue("questionId", questionId)
                     .log();
 
-            String response = restTemplate.getForObject(
-                    "https://api.stackexchange.com/2.3/questions/{ids}?site=stackoverflow&key={key}",
-                    String.class,
-                    questionId,
-                    properties.getKey());
+            String response = httpExecutor.execute(
+                    "stackoverflow",
+                    () -> restTemplate.getForObject(
+                            "https://api.stackexchange.com/2.3/questions/{ids}?site=stackoverflow&key={key}",
+                            String.class,
+                            questionId,
+                            properties.getKey()));
 
             if (response == null) {
                 return Optional.empty();
@@ -66,5 +70,93 @@ public class StackOverflowClient {
                     .log();
             return Optional.empty();
         }
+    }
+
+    public Optional<UpdateInfo> fetchUpdateInfo(String url, Instant since) {
+        try {
+            String questionId = extractQuestionId(url).orElse(null);
+            if (questionId == null) {
+                return Optional.empty();
+            }
+
+            Optional<UpdateInfo> answer = fetchQuestionEvents(
+                    "https://api.stackexchange.com/2.3/questions/{ids}/answers?site=stackoverflow&filter=withbody&sort=creation&order=desc&key={key}",
+                    questionId,
+                    since,
+                    "answer_id");
+            Optional<UpdateInfo> comment = fetchQuestionEvents(
+                    "https://api.stackexchange.com/2.3/questions/{ids}/comments?site=stackoverflow&filter=withbody&sort=creation&order=desc&key={key}",
+                    questionId,
+                    since,
+                    "comment_id");
+
+            if (answer.isEmpty()) {
+                return comment;
+            }
+            if (comment.isEmpty()) {
+                return answer;
+            }
+            return answer.get().createdAt().isAfter(comment.get().createdAt()) ? answer : comment;
+        } catch (Exception e) {
+            log.atError()
+                    .setMessage("Failed to fetch StackOverflow updates")
+                    .addKeyValue("url", url)
+                    .setCause(e)
+                    .log();
+            return Optional.empty();
+        }
+    }
+
+    private Optional<UpdateInfo> fetchQuestionEvents(
+            String endpoint, String questionId, Instant since, String titlePrefix) throws Exception {
+        String response = httpExecutor.execute(
+                "stackoverflow",
+                () -> restTemplate.getForObject(endpoint, String.class, questionId, properties.getKey()));
+        if (response == null) {
+            return Optional.empty();
+        }
+
+        JsonNode items = objectMapper.readTree(response).path("items");
+        if (!items.isArray() || items.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Optional<UpdateInfo> latest = Optional.empty();
+        for (JsonNode item : items) {
+            long created = item.path("creation_date").asLong();
+            Instant createdAt = Instant.ofEpochSecond(created);
+            if (created == 0 || !createdAt.isAfter(since)) {
+                continue;
+            }
+
+            UpdateInfo updateInfo = new UpdateInfo(
+                    "StackOverflow " + titlePrefix + " "
+                            + item.path(titlePrefix).asText(),
+                    item.path("owner").path("display_name").asText("unknown"),
+                    createdAt,
+                    preview(item.path("body").asText("")));
+            if (latest.isEmpty() || updateInfo.createdAt().isAfter(latest.get().createdAt())) {
+                latest = Optional.of(updateInfo);
+            }
+        }
+        return latest;
+    }
+
+    private Optional<String> extractQuestionId(String url) {
+        String[] parts = url.replace("https://stackoverflow.com/questions/", "").split("/");
+        if (parts.length < 1) {
+            return Optional.empty();
+        }
+
+        String questionId = parts[0].replaceAll("\\D", "");
+        return questionId.isBlank() ? Optional.empty() : Optional.of(questionId);
+    }
+
+    private String preview(String text) {
+        if (text == null || text.isBlank()) {
+            return "";
+        }
+        String normalized = text.strip();
+        return normalized.length() <= 200 ? normalized : normalized.substring(0, 200);
     }
 }

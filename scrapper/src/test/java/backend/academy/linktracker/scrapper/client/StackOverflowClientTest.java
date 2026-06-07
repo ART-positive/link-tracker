@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+import backend.academy.linktracker.scrapper.properties.HttpClientProperties;
 import backend.academy.linktracker.scrapper.properties.StackoverflowProperties;
 import java.time.Instant;
 import java.util.Optional;
@@ -31,7 +32,8 @@ class StackOverflowClientTest {
     @BeforeEach
     void setUp() {
         when(properties.getKey()).thenReturn("test-key");
-        stackOverflowClient = new StackOverflowClient(restTemplate, new ObjectMapper(), properties);
+        stackOverflowClient = new StackOverflowClient(
+                restTemplate, new ObjectMapper(), properties, new ReliableHttpExecutor(new HttpClientProperties()));
     }
 
     @Test

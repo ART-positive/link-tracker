@@ -4,14 +4,53 @@ server:
 spring:
   application:
     name: scrapper
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092,localhost:19093,localhost:19094}
+  data:
+    redis:
+      host: ${VALKEY_HOST:localhost}
+      port: ${VALKEY_PORT:6379}
+  datasource:
+    url: ${SCRAPPER_DB_URL:jdbc:postgresql://localhost:5432/link_tracker}
+    username: ${SCRAPPER_DB_USERNAME:link_tracker}
+    password: ${SCRAPPER_DB_PASSWORD:link_tracker}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  liquibase:
+    change-log: classpath:migrations/changelog.xml
 
 app:
+  access-type: ${ACCESS_TYPE:SQL}
+  message-transport: ${MESSAGE_TRANSPORT:KAFKA}
+  kafka:
+    topic: ${KAFKA_UPDATES_TOPIC:link.raw-updates}
+  cache:
+    links-ttl: ${LINKS_CACHE_TTL:5m}
   github:
     token: ${GITHUB_TOKEN}
   stackoverflow:
     key: ${STACKOVERFLOW_KEY}
   scheduler:
-    interval: ${SCHEDULER_INTERVAL:10000}
+    interval: ${SCHEDULER_INTERVAL:100000}
+    batch-size: ${SCHEDULER_BATCH_SIZE:100}
+  bot:
+    updates-url: ${BOT_UPDATES_URL:http://localhost:8080/updates}
+  http-client:
+    connect-timeout: ${HTTP_CONNECT_TIMEOUT:1s}
+    read-timeout: ${HTTP_READ_TIMEOUT:2s}
+    retry-max-attempts: ${HTTP_RETRY_MAX_ATTEMPTS:3}
+    retry-backoff: ${HTTP_RETRY_BACKOFF:200ms}
+    retryable-statuses: ${HTTP_RETRYABLE_STATUSES:500,502,503,504}
+    circuit-breaker-sliding-window-size: ${HTTP_CB_SLIDING_WINDOW_SIZE:10}
+    circuit-breaker-minimum-number-of-calls: ${HTTP_CB_MIN_CALLS:5}
+    circuit-breaker-failure-rate-threshold: ${HTTP_CB_FAILURE_RATE_THRESHOLD:50}
+    circuit-breaker-permitted-calls-in-half-open-state: ${HTTP_CB_HALF_OPEN_CALLS:3}
+    circuit-breaker-wait-duration-in-open-state: ${HTTP_CB_OPEN_WAIT:2s}
+  rate-limit:
+    limit-for-period: ${RATE_LIMIT_FOR_PERIOD:30}
+    limit-refresh-period: ${RATE_LIMIT_REFRESH_PERIOD:1m}
 
 logging:
   structured:

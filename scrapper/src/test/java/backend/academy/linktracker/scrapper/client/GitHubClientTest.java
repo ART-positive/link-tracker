@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import backend.academy.linktracker.scrapper.properties.GithubProperties;
+import backend.academy.linktracker.scrapper.properties.HttpClientProperties;
 import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +31,8 @@ class GitHubClientTest {
 
         when(properties.getToken()).thenReturn("test-token");
 
-        gitHubClient = new GitHubClient(restTemplate, objectMapper, properties);
+        gitHubClient = new GitHubClient(
+                restTemplate, objectMapper, properties, new ReliableHttpExecutor(new HttpClientProperties()));
     }
 
     @Test

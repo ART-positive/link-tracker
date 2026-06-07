@@ -4,6 +4,7 @@ import backend.academy.linktracker.bot.client.ScrapperClient;
 import com.pengrad.telegrambot.model.Update;
 import com.pengrad.telegrambot.request.SendMessage;
 import java.util.Arrays;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -39,19 +40,31 @@ public class ListCommand implements CommandHandler {
             return new SendMessage(chatId, "У вас нет активных подписок!");
         }
 
-        StringBuilder sb = new StringBuilder("Ваши подписки:\n\n");
-        Arrays.stream(links)
+        List<ScrapperClient.LinkDto> filteredLinks = Arrays.stream(links)
                 .filter(link -> tagFilter == null
                         || link.tags() != null && Arrays.asList(link.tags()).contains(tagFilter))
-                .forEach(link -> {
-                    sb.append("-").append(link.url()).append("\n");
-                    if (link.tags() != null && link.tags().length > 0) {
-                        sb.append("   Теги: ")
-                                .append(String.join(", ", link.tags()))
-                                .append("\n");
-                    }
-                    sb.append("\n");
-                });
+                .toList();
+
+        if (filteredLinks.isEmpty()) {
+            return new SendMessage(chatId, tagFilter == null
+                    ? "У вас нет активных подписок!"
+                    : "Подписок с указанным тегом не найдено.");
+        }
+
+        StringBuilder sb = new StringBuilder("Ваши подписки:\n\n");
+        for (int i = 0; i < filteredLinks.size(); i++) {
+            ScrapperClient.LinkDto link = filteredLinks.get(i);
+            sb.append(i + 1).append(". ").append(link.url()).append("\n");
+            sb.append("   Теги: ");
+            if (link.tags() == null || link.tags().length == 0) {
+                sb.append("—");
+            } else {
+                sb.append(String.join(", ", link.tags()))   ;
+            }
+            if (i + 1 < filteredLinks.size()) {
+                sb.append("\n\n");
+            }
+        }
 
         return new SendMessage(chatId, sb.toString());
     }

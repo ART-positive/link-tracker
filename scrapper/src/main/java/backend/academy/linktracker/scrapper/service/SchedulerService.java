@@ -2,20 +2,19 @@ package backend.academy.linktracker.scrapper.service;
 
 import backend.academy.linktracker.scrapper.client.GitHubClient;
 import backend.academy.linktracker.scrapper.client.StackOverflowClient;
+import backend.academy.linktracker.scrapper.dto.LinkDto;
 import backend.academy.linktracker.scrapper.dto.LinkUpdateDto;
+import backend.academy.linktracker.scrapper.dto.UpdateInfo;
+import backend.academy.linktracker.scrapper.properties.SchedulerProperties;
 import backend.academy.linktracker.scrapper.repository.LinkRepository;
+import backend.academy.linktracker.scrapper.service.notification.MessageSender;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 
 @Service
 @RequiredArgsConstructor
@@ -24,65 +23,70 @@ public class SchedulerService {
     private final LinkRepository linkRepository;
     private final GitHubClient gitHubClient;
     private final StackOverflowClient stackOverflowClient;
-    private final RestTemplate restTemplate;
+    private final MessageSender messageSender;
+    private final SchedulerProperties schedulerProperties;
 
-    @Scheduled(fixedRateString = "${app.scheduler.interval:300000}")
+    @Scheduled(fixedRateString = "${app.scheduler.interval:1100000}")
     public void checkLinks() {
         log.atInfo()
                 .setMessage("Scheduler: starting link check")
                 .addKeyValue("event", "scheduler_started")
                 .log();
 
-        Set<Long> chatIds = linkRepository.getAllChatIds();
+        int page = 0;
+        int processed = 0;
+        int batchSize = Math.max(1, schedulerProperties.getBatchSize());
 
-        for (Long chatId : chatIds) {
-            List<backend.academy.linktracker.scrapper.dto.LinkDto> links = linkRepository.get(chatId);
-
-            for (var linkData : links) {
-                checkLink(chatId, linkData);
+        while (true) {
+            List<LinkRepository.TrackedLink> batch = linkRepository.findTrackedLinks(page, batchSize);
+            if (batch.isEmpty()) {
+                break;
             }
+
+            for (LinkRepository.TrackedLink trackedLink : batch) {
+                try {
+                    checkLink(trackedLink.chatId(), trackedLink.link());
+                    processed++;
+                } catch (Exception e) {
+                    log.atError()
+                            .setMessage("Link processing failed")
+                            .addKeyValue("chatId", trackedLink.chatId())
+                            .addKeyValue("url", trackedLink.link().url())
+                            .setCause(e)
+                            .log();
+                }
+            }
+
+            page++;
         }
 
         log.atInfo()
                 .setMessage("Scheduler: link check completed")
                 .addKeyValue("event", "scheduler_completed")
-                .addKeyValue("chatIdsCount", chatIds.size())
+                .addKeyValue("processedLinks", processed)
                 .log();
     }
 
-    private void checkLink(Long chatId, backend.academy.linktracker.scrapper.dto.LinkDto linkDto) {
+    private void checkLink(Long chatId, LinkDto linkDto) {
         String url = linkDto.url();
         Instant lastUpdated = Instant.ofEpochMilli(linkDto.lastUpdate());
 
-        log.atDebug()
-                .setMessage("Checking link")
-                .addKeyValue("chatId", chatId)
-                .addKeyValue("url", url)
-                .addKeyValue("lastUpdated", lastUpdated)
-                .log();
-
-        fetchLastUpdated(url).ifPresent(newUpdate -> {
-            if (newUpdate.isAfter(lastUpdated)) {
-                log.atInfo()
-                        .setMessage("Update detected")
-                        .addKeyValue("chatId", chatId)
-                        .addKeyValue("url", url)
-                        .addKeyValue("oldUpdate", lastUpdated)
-                        .addKeyValue("newUpdate", newUpdate)
-                        .log();
-
-                linkRepository.updateLastUpdate(chatId, url, newUpdate.toEpochMilli());
-                notifyBot(chatId, url, newUpdate);
+        fetchUpdateInfo(url, lastUpdated).ifPresent(updateInfo -> {
+            if (!updateInfo.createdAt().isAfter(lastUpdated)) {
+                return;
             }
+
+            linkRepository.updateLastUpdate(chatId, url, updateInfo.createdAt().toEpochMilli());
+            notifyBot(chatId, url, updateInfo);
         });
     }
 
-    private Optional<Instant> fetchLastUpdated(String url) {
+    private Optional<UpdateInfo> fetchUpdateInfo(String url, Instant lastUpdated) {
         try {
             if (url.contains("github.com")) {
-                return gitHubClient.fetchLastUpdated(url);
+                return gitHubClient.fetchUpdateInfo(url, lastUpdated);
             } else if (url.contains("stackoverflow.com")) {
-                return stackOverflowClient.fetchLastUpdated(url);
+                return stackOverflowClient.fetchUpdateInfo(url, lastUpdated);
             }
         } catch (Exception e) {
             log.atError()
@@ -94,29 +98,25 @@ public class SchedulerService {
         return Optional.empty();
     }
 
-    private void notifyBot(Long chatId, String url, Instant lastUpdate) {
-        try {
-            LinkUpdateDto update = new LinkUpdateDto(chatId, url, lastUpdate.toEpochMilli());
+    private void notifyBot(Long chatId, String url, UpdateInfo updateInfo) {
+        LinkUpdateDto update = new LinkUpdateDto(
+                chatId,
+                chatId,
+                url,
+                updateInfo.createdAt().toEpochMilli(),
+                formatDescription(updateInfo),
+                updateInfo.author(),
+                List.of(chatId));
+        messageSender.send(update);
+    }
 
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-
-            HttpEntity<LinkUpdateDto> entity = new HttpEntity<>(update, headers);
-
-            restTemplate.postForEntity("http://localhost:8080/updates", entity, Void.class);
-
-            log.atInfo()
-                    .setMessage("Bot notified")
-                    .addKeyValue("chatId", chatId)
-                    .addKeyValue("url", url)
-                    .log();
-
-        } catch (Exception e) {
-            log.atError()
-                    .setMessage("Failed to notify bot")
-                    .addKeyValue("chatId", chatId)
-                    .setCause(e)
-                    .log();
-        }
+    private String formatDescription(UpdateInfo updateInfo) {
+        return """
+                Тема: %s
+                Автор: %s
+                Создано: %s
+                Превью: %s
+                """.formatted(updateInfo.title(), updateInfo.author(), updateInfo.createdAt(), updateInfo.preview())
+                .strip();
     }
 }

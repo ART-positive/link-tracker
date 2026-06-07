@@ -29,13 +29,12 @@ public class UntrackCommand implements CommandHandler {
         String text = update.message().text();
 
         // извлекаем ссылку из команды /untrack http
-        String[] parts = text.split("\\s+", 2);
-        if (parts.length < 2) {
+        String link = text.replaceFirst("^/untrack\\s*", "").trim();
+        if (link.isEmpty()) {
             return new SendMessage(
                     chatId, "Используйте: /untrack <ссылка>\n\n" + "Пример: /untrack https://github.com/user/repo");
         }
 
-        String link = parts[1];
         boolean success = scrapperClient.removeLink(chatId, link);
 
         if (success) {

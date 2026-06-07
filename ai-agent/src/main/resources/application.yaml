@@ -4,3 +4,27 @@ server:
 spring:
   application:
     name: ai-agent
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092,localhost:19093,localhost:19094}
+    consumer:
+      group-id: ${AI_AGENT_KAFKA_CONSUMER_GROUP:link-tracker-ai-agent}
+      auto-offset-reset: earliest
+
+logging:
+  structured:
+    format:
+      console: ecs
+      file: ecs
+
+ai-agent:
+  kafka:
+    raw-topic: ${AI_AGENT_RAW_TOPIC:link.raw-updates}
+    processed-topic: ${AI_AGENT_PROCESSED_TOPIC:link.processed-updates}
+    partitions: ${AI_AGENT_KAFKA_PARTITIONS:3}
+    replicas: ${AI_AGENT_KAFKA_REPLICAS:3}
+  filtering:
+    stop-words: ${AI_AGENT_STOP_WORDS:spam,ads,promo}
+    excluded-authors: ${AI_AGENT_EXCLUDED_AUTHORS:bot-user}
+    min-length: ${AI_AGENT_MIN_LENGTH:20}
+  summarization:
+    threshold: ${AI_AGENT_SUMMARY_THRESHOLD:500}

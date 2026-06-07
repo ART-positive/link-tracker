@@ -61,9 +61,24 @@ class LinkControllerTest {
         LinkDto link = new LinkDto("https://github.com/a/b", new String[] {"tag"}, 123L);
         when(linkService.getLinks(1L)).thenReturn(List.of(link));
 
-        mockMvc.perform(get("/links").param("chatId", "1"))
+        mockMvc.perform(get("/links").header("Tg-Chat-Id", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].url").value("https://github.com/a/b"));
+    }
+
+    @Test
+    void getListAliasShouldReturnList() throws Exception {
+        LinkDto link = new LinkDto("https://github.com/a/b", new String[] {"tag"}, 123L);
+        when(linkService.getLinks(1L)).thenReturn(List.of(link));
+
+        mockMvc.perform(get("/list").header("Tg-Chat-Id", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].url").value("https://github.com/a/b"));
+    }
+
+    @Test
+    void getLinksShouldReturnBadRequestWithoutChatId() throws Exception {
+        mockMvc.perform(get("/links")).andExpect(status().isBadRequest());
     }
 
     @Test

@@ -46,10 +46,14 @@ class ListCommandTest {
         SendMessage response = listCommand.handle(update);
 
         String text = (String) response.getParameters().get("text");
-        assertThat(text).contains("https://github.com/a/b");
-        assertThat(text).contains("work");
-        assertThat(text).contains("https://stackoverflow.com/q/1");
-        assertThat(text).contains("bug");
+        assertThat(text).isEqualTo("""
+                Ваши подписки:
+
+                1. https://github.com/a/b
+                   Теги: work
+
+                2. https://stackoverflow.com/q/1
+                   Теги: bug""");
     }
 
     @Test
@@ -64,8 +68,9 @@ class ListCommandTest {
         SendMessage response = listCommand.handle(update);
 
         String text = (String) response.getParameters().get("text");
-        assertThat(text).contains("https://github.com/a/b");
+        assertThat(text).contains("1. https://github.com/a/b");
         assertThat(text).doesNotContain("https://github.com/c/d");
+        assertThat(text).doesNotContain("personal");
     }
 
     private Update mockUpdate(Long chatId, String text) {
