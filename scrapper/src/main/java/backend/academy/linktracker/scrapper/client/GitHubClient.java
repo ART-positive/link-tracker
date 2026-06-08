@@ -112,12 +112,14 @@ public class GitHubClient {
             for (JsonNode item : items) {
                 Optional<UpdateInfo> update =
                         toUpdateInfo(item).filter(info -> info.createdAt().isAfter(since));
-                if (update.isPresent()
-                        && (latestUpdate.isEmpty()
-                                || update.get()
-                                        .createdAt()
-                                        .isAfter(latestUpdate.get().createdAt()))) {
-                    latestUpdate = update;
+                if (update.isPresent()) {
+                    UpdateInfo currentUpdate = update.orElseThrow();
+                    if (latestUpdate.isEmpty()
+                            || currentUpdate
+                                    .createdAt()
+                                    .isAfter(latestUpdate.orElseThrow().createdAt())) {
+                        latestUpdate = update;
+                    }
                 }
             }
             return latestUpdate;

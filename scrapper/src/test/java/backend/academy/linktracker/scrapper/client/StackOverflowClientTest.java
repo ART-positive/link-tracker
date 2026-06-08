@@ -54,7 +54,7 @@ class StackOverflowClientTest {
                 stackOverflowClient.fetchLastUpdated("https://stackoverflow.com/questions/12345/title");
 
         assertThat(result).isPresent();
-        assertThat(result.get()).isEqualTo(Instant.ofEpochSecond(1704067200));
+        assertThat(result.orElseThrow()).isEqualTo(Instant.ofEpochSecond(1704067200));
     }
 
     @Test

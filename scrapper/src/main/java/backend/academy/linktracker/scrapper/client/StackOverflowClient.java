@@ -96,7 +96,11 @@ public class StackOverflowClient {
             if (comment.isEmpty()) {
                 return answer;
             }
-            return answer.get().createdAt().isAfter(comment.get().createdAt()) ? answer : comment;
+            return answer.orElseThrow()
+                            .createdAt()
+                            .isAfter(comment.orElseThrow().createdAt())
+                    ? answer
+                    : comment;
         } catch (Exception e) {
             log.atError()
                     .setMessage("Failed to fetch StackOverflow updates")
@@ -135,7 +139,8 @@ public class StackOverflowClient {
                     item.path("owner").path("display_name").asText("unknown"),
                     createdAt,
                     preview(item.path("body").asText("")));
-            if (latest.isEmpty() || updateInfo.createdAt().isAfter(latest.get().createdAt())) {
+            if (latest.isEmpty()
+                    || updateInfo.createdAt().isAfter(latest.orElseThrow().createdAt())) {
                 latest = Optional.of(updateInfo);
             }
         }
