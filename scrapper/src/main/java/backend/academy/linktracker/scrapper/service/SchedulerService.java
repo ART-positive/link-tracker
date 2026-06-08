@@ -111,12 +111,8 @@ public class SchedulerService {
     }
 
     private String formatDescription(UpdateInfo updateInfo) {
-        return """
-                Тема: %s
-                Автор: %s
-                Создано: %s
-                Превью: %s
-                """.formatted(updateInfo.title(), updateInfo.author(), updateInfo.createdAt(), updateInfo.preview())
+        return "Тема: %s%nАвтор: %s%nСоздано: %s%nПревью: %s"
+                .formatted(updateInfo.title(), updateInfo.author(), updateInfo.createdAt(), updateInfo.preview())
                 .strip();
     }
 }

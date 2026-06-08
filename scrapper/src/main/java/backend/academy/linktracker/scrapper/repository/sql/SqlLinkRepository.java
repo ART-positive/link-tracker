@@ -2,19 +2,15 @@ package backend.academy.linktracker.scrapper.repository.sql;
 
 import backend.academy.linktracker.scrapper.dto.LinkDto;
 import backend.academy.linktracker.scrapper.repository.LinkRepository;
-import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -139,30 +135,12 @@ public class SqlLinkRepository implements LinkRepository {
             return existing.getFirst();
         }
 
-        KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbcTemplate.update(
-                connection -> {
-                    PreparedStatement statement =
-                            connection.prepareStatement("INSERT INTO links(url) VALUES (?)", new String[] {"id"});
-                    statement.setString(1, url);
-                    return statement;
-                },
-                keyHolder);
-        return Objects.requireNonNull(keyHolder.getKey()).longValue();
+        return jdbcTemplate.queryForObject("INSERT INTO links(url) VALUES (?) RETURNING id", Long.class, url);
     }
 
     private long createSubscription(Long chatId, long linkId) {
-        KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbcTemplate.update(
-                connection -> {
-                    PreparedStatement statement = connection.prepareStatement(
-                            "INSERT INTO subscriptions(chat_id, link_id) VALUES (?, ?)", new String[] {"id"});
-                    statement.setLong(1, chatId);
-                    statement.setLong(2, linkId);
-                    return statement;
-                },
-                keyHolder);
-        return Objects.requireNonNull(keyHolder.getKey()).longValue();
+        return jdbcTemplate.queryForObject(
+                "INSERT INTO subscriptions(chat_id, link_id) VALUES (?, ?) RETURNING id", Long.class, chatId, linkId);
     }
 
     private void saveTags(long subscriptionId, String[] tags) {
